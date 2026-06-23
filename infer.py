@@ -18,10 +18,12 @@ def transcribe(job):
     is_streaming = job['input'].get('streaming', False)
 
     if not engine in ['faster-whisper', 'stable-whisper']:
-        yield { "error" : f"engine should be 'faster-whisper' or 'stable-whisper', but is {engine} instead." }
+        yield [{ "type": "error", "data": f"engine should be 'faster-whisper' or 'stable-whisper', but is {engine} instead." }]
+        return
 
     if not model_name:
-        yield { "error" : "Model not provided." }
+        yield [{ "type": "error", "data": "Model not provided." }]
+        return
 
     # Get the API key from the job input
     api_key = job['input'].get('api_key', None)
@@ -31,19 +33,56 @@ def transcribe(job):
 
     # Validate that transcribe_args contains either blob or url
     if not transcribe_args:
-        yield { "error" : "transcribe_args field not provided." }
-    
+        yield [{ "type": "error", "data": "transcribe_args field not provided." }]
+        return
+
     if not ('blob' in transcribe_args or 'url' in transcribe_args):
-        yield { "error" : "transcribe_args must contain either 'blob' or 'url' field." }
+        yield [{ "type": "error", "data": "transcribe_args must contain either 'blob' or 'url' field." }]
+        return
 
-    stream_gen = transcribe_core(engine, model_name, transcribe_args)
+    if 'blob' in transcribe_args and 'url' in transcribe_args:
+        yield [{ "type": "error", "data": "transcribe_args must contain only one of 'blob' or 'url', not both." }]
+        return
 
-    if is_streaming:
-        for entry in stream_gen:
-            yield entry
+    src_key = 'url' if 'url' in transcribe_args else 'blob'
+    src_val = transcribe_args[src_key]
+    is_batch = isinstance(src_val, list)
+
+    if is_batch:
+        if not is_streaming:
+            yield [{ "type": "error", "data": "batch transcription requires streaming=True" }]
+            return
+
+        if len(src_val) == 0:
+            yield [{ "type": "error", "data": "batch transcription requires at least one source." }]
+            return
+
+    shared_args = {k: v for k, v in transcribe_args.items() if k != src_key}
+    sources = src_val if is_batch else [src_val]
+    core = _transcribe_stream(engine, model_name, src_key, sources, shared_args)
+
+    if is_batch:
+        for entry in core:
+            yield [entry]
+    elif is_streaming:
+        for entry in core:
+            yield [_strip_index(entry)]
     else:
-        result = [entry for entry in stream_gen]
+        result = [_strip_index(entry) for entry in core]
         yield { 'result' : result }
+
+def _strip_index(entry):
+    return {k: v for k, v in entry.items() if k != "index"}
+
+def _transcribe_stream(engine, model_name, src_key, sources, shared_args):
+    for i, source in enumerate(sources):
+        item_args = {**shared_args, src_key: source}
+        try:
+            for batch_list in transcribe_core(engine, model_name, item_args):
+                for entry in batch_list:
+                    yield {**entry, "index": i}
+        except Exception as e:
+            yield { "type": "error", "index": i, "data": str(e) }
 
 def transcribe_core(engine, model_name, transcribe_args):
     print('Transcribing...')

@@ -111,6 +111,15 @@ for segment in result['segments']:
     print(f"Speakers {segment.speakers}: {segment['text']}")
 ```
 
+#### Batch transcription
+
+A single job can carry multiple audio sources. Pass a list of strings as the `url` or `blob` value in `transcribe_args`; all other arguments (e.g. `language`, `diarize`) are shared across the items. The sources are processed sequentially server-side.
+
+- Batch transcription requires streaming mode (`streaming=True`).
+- Each streamed entry (`segments`, `progress`, `error`) carries an `index` field identifying which item in the list it belongs to, so the client can demux interleaved output.
+- Per-item errors are isolated: a failing item yields a single `{"type": "error", "index": i, "data": "<message>"}` entry and processing continues with the remaining items.
+- Single-source requests (passing a plain string for `url`/`blob`) are unchanged and produce untagged output.
+
 ## Building the Docker image
 
 To build and use your own Docker image instead of the pre-built one:
