@@ -12,7 +12,12 @@ RUN apt update
 RUN apt install -y ffmpeg
 
 # Install python packages
-RUN pip3 install ivrit[all]==0.2.6 torch==2.7.1 torchaudio==2.7.1 torchvision==0.22.1 huggingface-hub==0.36.0 runpod
+RUN pip3 install ivrit[all]==0.2.9 torch==2.7.1 torchaudio==2.7.1 torchvision==0.22.1 huggingface-hub==0.36.0 runpod
+
+# CTranslate2 4.9.3 with Whisper's timestamp rules on the GPU (OpenNMT/CTranslate2#2231):
+# the same output, decoding with timestamps about 25% faster. Replaces PyPI's 4.9.3.
+RUN pip3 install --no-deps "https://github.com/ivrit-ai/CTranslate2/releases/download/v4.9.3-ivrit1/ctranslate2-4.9.3%2Bivrit1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl" \
+ && python3 -c 'import ctranslate2; assert ctranslate2.__version__ == "4.9.3+ivrit1", ctranslate2.__version__'
 
 RUN python3 -c 'import faster_whisper; m = faster_whisper.WhisperModel("ivrit-ai/whisper-large-v3-turbo-ct2")'
 RUN python3 -c 'import faster_whisper; m = faster_whisper.WhisperModel("ivrit-ai/yi-whisper-large-v3-turbo-ct2")'
