@@ -3,7 +3,7 @@
   "description": "Hebrew speech-to-text based on ivrit.ai's latest Whisper model",
   "type": "serverless",
   "category": "audio",
-  "iconUrl": "https://transcribe.ivrit.ai/static/favicon.png",
+  "iconUrl": "https://app.ivrit.ai/icons/icon-192.png",
   "config": {
     "runsOn": "GPU",
     "containerDiskInGb": 20,
